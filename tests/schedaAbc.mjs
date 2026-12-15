@@ -8,7 +8,7 @@ Object.defineProperty(globalThis, 'navigator', { value: { onLine: true }, config
 const A = await import('../dist/js/utils/schedaAbc.js?v=82');
 const U = await import('../dist/js/utils/palestra.js?v=77');
 const { state } = await import('../dist/js/services/store.js?v=65');
-const P = await import('../dist/js/services/palestraService.js?v=85');
+const P = await import('../dist/js/services/palestraService.js?v=88');
 
 // Dati dalla pagina vera, con stringhe che contengono graffe e virgolette.
 const html = readFileSync(new URL('../dist/scheda-abc/index.html', import.meta.url), 'utf8');

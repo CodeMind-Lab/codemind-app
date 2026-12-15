@@ -3,9 +3,10 @@
 // 07-palestra-iphone.html). Le sessioni sono le voci t:'w' dell'archivio di Forma, le
 // schede t:'s', la settimana di allenamento t:'pa'.
 import { state } from '../services/store.js?v=65';
-import * as P from '../services/palestraService.js?v=85';
+import * as P from '../services/palestraService.js?v=88';
 import { statSessione, sessioni, progressi, eserciziFatti, seriePerGruppo, nomiEsercizi, schedeDi, pianoAllenamento, pianoSettimana, nomeSettimana, dateSettimana, proponiSettimana, allenamentoDelGiorno, ultimaSessione, isCardio, nomeGruppo, gruppoDi, fmtRec, recSecondi, turnoDi, lunediDi, GIORNI_SETT, NOMI_GIORNI, di } from '../utils/palestra.js?v=77';
 import { ID_ABC, PAGINA_ABC, estraiDati } from '../utils/schedaAbc.js?v=82';
+import { SCHEDE_PRONTE } from '../utils/schedePronte.js?v=88';
 import { shiftPresets } from '../utils/workShifts.js?v=65';
 import { today, shiftDate } from '../utils/dates.js?v=65';
 import { scaricaCsv, numeroCsv } from '../utils/esporta.js?v=70';
@@ -104,7 +105,7 @@ export function vistaSchede(a, d) {
   const schede = primaAbc(schedeDi(a)), piano = pianoAllenamento(a);
   if (!schede.some(s => s.id === schedaScelta)) { const inUso = piano.find(p => p.sid); schedaScelta = inUso?.sid || schede[0]?.id || ''; giornoScelto = 0; }
   const s = schede.find(x => x.id === schedaScelta), usate = new Set([...piano, ...pianoSettimana(a, lunediDi(d))].map(p => p.sid).filter(Boolean));
-  const elenco = `<div class="sch-elenco">${schede.map(x => `<button class="sch ${x.id === schedaScelta ? 'on' : ''}" data-pal-scheda="${esc(x.id)}"><b>${esc(x.n)}</b><small>${x.abc ? `${esc(x.abc.nome)} · ${esc(x.abc.settimane)} · ` : ''}${(x.giorni || []).length} giorni · ${(x.giorni || []).reduce((t, g) => t + (g.eser || []).length, 0)} esercizi</small>${usate.has(x.id) ? '<span class="pill p-c">in uso</span>' : ''}</button>`).join('')}<button class="nuova" data-pal-nuova-scheda>+ Nuova scheda</button></div>`;
+  const elenco = `<div class="sch-elenco">${schede.map(x => `<button class="sch ${x.id === schedaScelta ? 'on' : ''}" data-pal-scheda="${esc(x.id)}"><b>${esc(x.n)}</b><small>${x.abc ? `${esc(x.abc.nome)} · ${esc(x.abc.settimane)} · ` : ''}${(x.giorni || []).length} giorni · ${(x.giorni || []).reduce((t, g) => t + (g.eser || []).length, 0)} esercizi</small>${usate.has(x.id) ? '<span class="pill p-c">in uso</span>' : ''}</button>`).join('')}<button class="nuova" data-pal-nuova-scheda>+ Nuova scheda</button>${SCHEDE_PRONTE.filter(p => !schede.some(x => x.id === p.id)).map(p => `<button class="nuova" data-pal-pronta="${esc(p.id)}" title="${esc(p.descrizione || '')}">+ ${esc(p.n)} (pronta)</button>`).join('')}</div>`;
   let editor = '<section class="card"><p class="vuoto-giornata">Crea la tua prima scheda: poi aggiungi i giorni e gli esercizi.</p></section>';
   if (s) {
     const giorni = s.giorni || []; if (giornoScelto >= giorni.length) giornoScelto = Math.max(0, giorni.length - 1);
@@ -240,6 +241,7 @@ export function bindAllena(pagina, render, d) {
   const s = schedaScelta;
   su('[data-pal-scheda]', b => b.onclick = () => { schedaScelta = b.dataset.palScheda; giornoScelto = 0; render(); });
   su('[data-pal-nuova-scheda]', b => b.onclick = () => chiediNome('Nuova scheda', 'Nome della scheda', '', n => { const x = P.creaScheda(n); schedaScelta = x.id; giornoScelto = 0; render(); }));
+  su('[data-pal-pronta]', b => b.onclick = () => prova(() => { const x = P.aggiungiSchedaPronta(SCHEDE_PRONTE.find(p => p.id === b.dataset.palPronta)); schedaScelta = x.id; giornoScelto = 0; }, render, 'Scheda aggiunta'));
   su('[data-pal-rinomina-scheda]', b => b.onclick = () => chiediNome('Rinomina scheda', 'Nome della scheda', di(a, 's').find(x => x.id === s)?.n, n => { P.rinominaScheda(s, n); render(); }));
   su('[data-pal-duplica-scheda]', b => b.onclick = () => prova(() => { const x = P.duplicaScheda(s); schedaScelta = x.id; }, render, 'Scheda duplicata'));
   su('[data-pal-elimina-scheda]', b => b.onclick = () => confirmDelete(`Eliminare la scheda "${di(a, 's').find(x => x.id === s)?.n}"? Gli allenamenti già fatti restano; i giorni della settimana che la usavano tornano a riposo.`, async () => { P.eliminaScheda(s); schedaScelta = ''; render(); }));

@@ -9,6 +9,7 @@ import { state } from './store.js?v=65';
 import { salvaCopiaOffline } from './offline.js?v=75';
 import { formaModel, saveForma, pendingForma, scartaPendingForma } from './formaService.js?v=65';
 import { ID_ABC, contenutoAbc, faseDelGiorno, uguale } from '../utils/schedaAbc.js?v=82';
+import { ripDellaSerie } from '../utils/schedePronte.js?v=88';
 import { shiftDate } from '../utils/dates.js?v=65';
 import { leggiPianoAlimentare, righePiano, di, TARGET_DEFAULT, PROFILO_DEFAULT, CATEGORIE, PASTI, codiceValido, gruppoDi, isCardio, ripNumero, GIORNI_SETT } from '../utils/palestra.js?v=77';
 
@@ -256,7 +257,8 @@ const testoBreve = (v, max, cosa) => { const t = String(v ?? '').trim().slice(0,
 const valoreLibero = v => { const t = String(v ?? '').trim().replace(',', '.'); if (t === '') return ''; const n = Number(t); if (!Number.isFinite(n) || n < 0 || n > 10000) throw Error('Controlla il numero.'); return n; };
 const recDi = a => Number(a.settings?.recDefault) || 90;
 function sessioneIn(a, id) { const w = a.items.find(x => x.id === id && x.t === 'w'); if (!w) throw Error('Allenamento non trovato.'); return w; }
-const serieVuote = (n, rip, peso) => Array.from({ length: Math.max(1, Math.min(20, Number(n) || 3)) }, () => ({ r: ripNumero(rip), w: peso ?? '', ok: false }));
+// Con le ripetizioni scritte serie per serie ("12 · 8 · 8 · 15") ogni serie parte dalle sue.
+const serieVuote = (n, rip, peso) => Array.from({ length: Math.max(1, Math.min(20, Number(n) || 3)) }, (_, i) => ({ r: ripDellaSerie(rip, i) ?? ripNumero(rip), w: peso ?? '', ok: false }));
 function esercizioSessione(e, rec) {
   const cardio = isCardio(e);
   return { n: e.n, gruppo: e.gruppo || gruppoDi(e.n), rip: e.rip ?? '', peso: e.peso ?? '', rec: e.rec || rec, cardio, note: e.note || '',
@@ -399,6 +401,22 @@ export function spostaEsercizio(sid, gi, ei, verso) {
   });
 }
 export const togliEsercizio = (sid, gi, ei) => modifica((a, ora) => { const s = modificabile(schedaIn(a, sid)); giornoScheda(s, gi).eser.splice(ei, 1); s.updatedAt = ora; });
+// Una scheda pronta (utils/schedePronte.js) entra tra le schede con il suo ID fisso.
+// Se c'è già, la riporta come in origine ma tiene i kg scritti per ogni esercizio.
+export function aggiungiSchedaPronta(p) {
+  if (!p?.id || !p.n || !Array.isArray(p.giorni) || !p.giorni.length) throw Error('Scheda pronta non valida.');
+  return modifica((a, ora) => {
+    const i = a.items.findIndex(x => x.id === p.id), prima = i >= 0 ? a.items[i] : null;
+    const kg = new Map((prima?.giorni || []).flatMap(g => (g.eser || []).map(e => [g.n + '|' + e.n, e.peso])));
+    const s = { id: p.id, t: 's', n: p.n, updatedAt: ora, giorni: p.giorni.map(g => ({ n: g.n, eser: g.eser.map(e => ({
+      n: e.n, gruppo: e.gruppo || gruppoDi(e.n), serie: e.serie, rip: e.rip, peso: kg.get(g.n + '|' + e.n) ?? '', rec: e.rec, note: e.note || '' })) })) };
+    if (i >= 0) a.items[i] = s; else a.items.push(s);
+    delete a.graves[p.id];
+    // Un giorno della settimana che puntava a un giorno sparito torna a riposo.
+    for (const v of a.items.filter(x => x.t === 'pa' && x.sid === p.id && !s.giorni.some(g => g.n === x.gn))) { v.sid = ''; v.gn = ''; v.updatedAt = ora; }
+    return s;
+  });
+}
 
 // ------------------------------------------------------------ settimana di allenamento (t:'pa')
 export function impostaGiornoSettimana(gs, sid, gn) {

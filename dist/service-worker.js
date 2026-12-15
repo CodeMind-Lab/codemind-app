@@ -1,4 +1,4 @@
-const CACHE = "codemind-shell-v87";
+const CACHE = "codemind-shell-v88";
 const ASSETS = [
  "./",
  "./assets/fonts/OFL-ChakraPetch.txt",
@@ -108,6 +108,7 @@ const ASSETS = [
  "./js/utils/palestra.js",
  "./js/utils/scanner.js",
  "./js/utils/schedaAbc.js",
+ "./js/utils/schedePronte.js",
  "./js/utils/sport.js",
  "./js/utils/sviluppo.js",
  "./js/utils/universita.js",
