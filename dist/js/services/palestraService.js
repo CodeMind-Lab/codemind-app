@@ -8,8 +8,7 @@
 import { state } from './store.js?v=65';
 import { salvaCopiaOffline } from './offline.js?v=75';
 import { formaModel, saveForma, pendingForma, scartaPendingForma } from './formaService.js?v=65';
-import { ID_ABC, contenutoAbc, faseDelGiorno, uguale } from '../utils/schedaAbc.js?v=82';
-import { ripDellaSerie } from '../utils/schedePronte.js?v=88';
+import { ripDellaSerie, SCHEDE_PRONTE } from '../utils/schedePronte.js?v=89';
 import { shiftDate } from '../utils/dates.js?v=65';
 import { leggiPianoAlimentare, righePiano, di, TARGET_DEFAULT, PROFILO_DEFAULT, CATEGORIE, PASTI, codiceValido, gruppoDi, isCardio, ripNumero, GIORNI_SETT } from '../utils/palestra.js?v=77';
 
@@ -328,9 +327,7 @@ export const eliminaSessione = wid => modifica((a, ora) => togli(a, wid, ora));
 
 // ------------------------------------------------------------ schede (t:'s')
 function schedaIn(a, sid) { const s = a.items.find(x => x.id === sid && x.t === 's'); if (!s) throw Error('Scheda non trovata.'); s.giorni = s.giorni || []; return s; }
-// La Scheda A·B·C arriva dalla sua pagina: qui si cambiano solo i kg.
-const BLOCCATA = 'La Scheda A·B·C si aggiorna dalla sua pagina: qui puoi cambiare solo i kg. Per modificarla liberamente, duplicala.';
-function modificabile(s) { if (s.abc) throw Error(BLOCCATA); return s; }
+const modificabile = s => s;
 function giornoScheda(s, gi) { const g = s.giorni[gi]; if (!g) throw Error('Giorno non trovato.'); g.eser = g.eser || []; return g; }
 export function creaScheda(nome) {
   const n = testoBreve(nome, 80, 'il nome della scheda');
@@ -341,7 +338,7 @@ export function rinominaScheda(sid, nome) {
   return modifica((a, ora) => { const s = modificabile(schedaIn(a, sid)); s.n = n; s.updatedAt = ora; for (const w of a.items.filter(x => x.t === 'w' && x.sid === sid && !x.fine)) { w.sn = n; w.updatedAt = ora; } });
 }
 export function duplicaScheda(sid) {
-  return modifica((a, ora) => { const s = schedaIn(a, sid), c = { ...structuredClone(s), id: idNuovo(), n: (s.n + ' (copia)').slice(0, 80), updatedAt: ora }; delete c.abc; a.items.push(c); return c; });
+  return modifica((a, ora) => { const s = schedaIn(a, sid), c = { ...structuredClone(s), id: idNuovo(), n: (s.n + ' (copia)').slice(0, 80), updatedAt: ora }; a.items.push(c); return c; });
 }
 // Il piano della settimana che puntava alla scheda torna a "riposo"; le sessioni fatte restano.
 export function eliminaScheda(sid) {
@@ -382,7 +379,6 @@ export function aggiornaEsercizio(sid, gi, ei, campi) {
   return modifica((a, ora) => {
     const s = schedaIn(a, sid), e = giornoScheda(s, gi).eser[ei];
     if (!e) throw Error('Esercizio non trovato.');
-    if (s.abc && Object.keys(campi).some(k => k !== 'peso')) throw Error(BLOCCATA);
     if ('n' in campi) { e.n = testoBreve(campi.n, 120, "il nome dell'esercizio"); e.gruppo = gruppoDi(e.n); }
     if ('serie' in campi) e.serie = Math.round(numero(campi.serie, 1, 20, 'le serie'));
     if ('rip' in campi) e.rip = String(campi.rip ?? '').trim().slice(0, 20);
@@ -471,23 +467,22 @@ export function usaComeTipo(lunedi) {
   });
 }
 
-// ------------------------------------------------------------ Scheda A·B·C
-// Porta nell'archivio la fase del calendario della pagina A·B·C (dati = estraiDati(html)).
-// Scrive solo se qualcosa è cambiato; restituisce true quando ha scritto. Il contenuto
-// dipende solo dai dati e dalla data, così due dispositivi scrivono la stessa cosa.
-export function sincronizzaSchedaAbc(dati, d) {
+// ------------------------------------------------------------ via la Scheda A·B·C
+// La Scheda A·B·C non c'è più: al posto suo va la Fase 1 adattata. I giorni della settimana
+// che usavano A, B o C passano a G1, G2 e G3; la scheda vecchia si cancella (anche sugli
+// altri dispositivi). Gli allenamenti già fatti restano. Restituisce true quando ha scritto.
+export const ID_ABC = 'scheda-abc';
+const AL_POSTO_DI_ABC = 'pronta-fase1-adattata';
+export function sostituisciSchedaAbc() {
   const a = archivio();
-  if (!a || state.mode === 'signed_out') return false;
-  const fase = faseDelGiorno(dati, data(d)), prima = a.items.find(x => x.id === ID_ABC);
-  const voluto = contenutoAbc(fase, prima);
-  if (prima && prima.t === 's' && uguale({ n: prima.n, abc: prima.abc, giorni: prima.giorni }, voluto)) return false;
+  if (!a || state.mode === 'signed_out' || !a.items.some(x => x.id === ID_ABC || (x.t === 's' && x.abc))) return false;
+  const nuova = SCHEDE_PRONTE.find(p => p.id === AL_POSTO_DI_ABC);
+  if (!a.items.some(x => x.id === nuova.id)) aggiungiSchedaPronta(nuova);
   modifica((x, ora) => {
-    const i = x.items.findIndex(v => v.id === ID_ABC);
-    const s = { id: ID_ABC, t: 's', ...voluto, updatedAt: ora };
-    if (i >= 0) x.items[i] = s; else x.items.push(s);
-    delete x.graves[ID_ABC];
-    // Un giorno della settimana che puntava a un giorno sparito dalla scheda torna a riposo.
-    for (const p of x.items.filter(v => v.t === 'pa' && v.sid === ID_ABC && !s.giorni.some(g => g.n === v.gn))) { p.sid = ''; p.gn = ''; p.updatedAt = ora; }
+    const vecchie = new Set(x.items.filter(v => v.id === ID_ABC || (v.t === 's' && v.abc)).map(v => v.id));
+    const giorno = gn => nuova.giorni[{ A: 0, B: 1, C: 2 }[String(gn || '').trim()[0]]]?.n || '';
+    for (const p of x.items.filter(v => v.t === 'pa' && vecchie.has(v.sid))) { const g = giorno(p.gn); p.sid = g ? nuova.id : ''; p.gn = g; p.updatedAt = ora; }
+    for (const id of vecchie) togli(x, id, ora);
   });
   return true;
 }

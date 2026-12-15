@@ -12,7 +12,7 @@ import { calendarWeek, calendarHourHeight, minuteLabel, scalaOre, oreConImpegni,
 let selectedWeek, view = 'week', categoryFilter = '';
 const calendarScroll = new Map();
 import { bindCalendarInteractions } from './agendaInteractions.js?v=65';
-import { rigaAllenamentiFasce, rigaAllenamentiOre, bindAllenamentiAgenda } from './agendaAllenamento.js?v=3';
+import { rigaAllenamentiFasce, rigaAllenamentiOre, bindAllenamentiAgenda } from './agendaAllenamento.js?v=4';
 import { nomeSettimana, dateSettimana } from '../utils/palestra.js?v=77';
 let calendarTimer, calendarDispose, lastMove;
 let previewWeek, previewDate, previewFocusDate;

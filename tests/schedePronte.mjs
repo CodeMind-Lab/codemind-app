@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 const memoria = new Map();
 globalThis.localStorage = { getItem: k => memoria.get(k) ?? null, setItem: (k, v) => memoria.set(k, String(v)), removeItem: k => memoria.delete(k) };
 Object.defineProperty(globalThis, 'navigator', { value: { onLine: true }, configurable: true });
-const { SCHEDE_PRONTE, ripDellaSerie } = await import('../dist/js/utils/schedePronte.js?v=88');
+const { SCHEDE_PRONTE, ripDellaSerie } = await import('../dist/js/utils/schedePronte.js?v=89');
 const U = await import('../dist/js/utils/palestra.js?v=77');
 const { state } = await import('../dist/js/services/store.js?v=65');
-const P = await import('../dist/js/services/palestraService.js?v=88');
+const P = await import('../dist/js/services/palestraService.js?v=89');
 
 // Ripetizioni serie per serie; un valore solo o un intervallo restano al vecchio modo.
 assert.equal(ripDellaSerie('12 · 8 · 8 · 15', 0), 12);
@@ -73,5 +73,33 @@ assert.ok(P.archivio().items.some(i => i.id === fase1.id));
 assert.equal(P.archivio().graves[fase1.id], undefined);
 
 assert.throws(() => P.aggiungiSchedaPronta({ id: 'x', n: 'Vuota', giorni: [] }), /non valida/);
+await P.salva();
+
+// Via la Scheda A·B·C: al suo posto la Fase 1 adattata, settimana spostata su G1/G2/G3.
+state.formaArchive = null; state.sportConnection = null; P.dimenticaLocale();
+await P.creaArchivio();
+assert.equal(P.sostituisciSchedaAbc(), false); // niente da sostituire
+const abc = { id: P.ID_ABC, t: 's', n: 'Scheda A·B·C', abc: { fase: 'f2', nome: 'Fase 2', settimane: 'Sett. 4-7' },
+  giorni: [{ n: 'A · Forza', eser: [{ n: 'Squat con bilanciere', serie: 4, rip: '6-8', rec: 150 }] }, { n: 'B · Volume', eser: [] }, { n: 'C · Pompaggio', eser: [] }] };
+const arch = structuredClone(P.archivio());
+arch.items.push(abc,
+  { id: 'allena-lun', t: 'pa', gs: 'lun', sid: P.ID_ABC, gn: 'A · Forza' },
+  { id: 'allena-mer', t: 'pa', gs: 'mer', sid: P.ID_ABC, gn: 'B · Volume' },
+  { id: 'allena-ven', t: 'pa', gs: 'ven', sid: P.ID_ABC, gn: 'C · Pompaggio' },
+  { id: 'allena-2026-12-17', t: 'pa', d: '2026-12-17', sid: P.ID_ABC, gn: 'B · Volume' },
+  { id: 'w-vecchio', t: 'w', d: '2026-12-14', sid: P.ID_ABC, sn: 'Scheda A·B·C', gn: 'A · Forza', fine: true, eser: [] });
+state.formaArchive = { ...state.formaArchive, archive: arch };
+assert.equal(P.sostituisciSchedaAbc(), true);
+const dopo = P.archivio();
+assert.ok(!dopo.items.some(i => i.id === P.ID_ABC));
+assert.ok(dopo.graves[P.ID_ABC] > 0);
+assert.ok(dopo.items.some(i => i.id === fase1.id && i.t === 's'));
+const pa = id => dopo.items.find(i => i.id === id);
+assert.deepEqual([pa('allena-lun').gn, pa('allena-mer').gn, pa('allena-ven').gn], ['G1 · Upper', 'G2 · Lower', 'G3 · Full']);
+assert.equal(pa('allena-lun').sid, fase1.id);
+assert.equal(pa('allena-2026-12-17').gn, 'G2 · Lower');
+assert.ok(pa('w-vecchio'), 'gli allenamenti fatti restano');
+assert.equal(U.allenamentoDelGiorno(dopo, '2026-12-21').giorno.n, 'G1 · Upper');
+assert.equal(P.sostituisciSchedaAbc(), false); // una volta sola
 await P.salva();
 console.log('schedePronte: ok');

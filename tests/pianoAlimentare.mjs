@@ -6,7 +6,7 @@ globalThis.localStorage = { getItem: k => memoria.get(k) ?? null, setItem: (k, v
 Object.defineProperty(globalThis, 'navigator', { value: { onLine: true }, configurable: true });
 const U = await import('../dist/js/utils/palestra.js?v=77');
 const { state } = await import('../dist/js/services/store.js?v=65');
-const P = await import('../dist/js/services/palestraService.js?v=88');
+const P = await import('../dist/js/services/palestraService.js?v=89');
 
 const piano = () => ({
   formato: 'codemind-piano-alimentare', versione: 1, nome: 'Piano di prova',

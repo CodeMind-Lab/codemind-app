@@ -4,12 +4,12 @@
 // ricerca e codice a barre. Allenamenti, schede, piano, misure e report usano ancora
 // la Forma classica finché non vengono rifatti. I dati sono sempre l'archivio di Forma.
 import { state } from '../services/store.js?v=65';
-import * as P from '../services/palestraService.js?v=88';
+import * as P from '../services/palestraService.js?v=89';
 import { riepilogoGiorno, turnoDi, obiettivoKcal, obiettiviGiorno, giornataDelPiano, cfg, catalogo, cerca, recenti, ricette, porzioniDi, righePiano, allenamentoDelGiorno, ultimaSessione, sessioniDel, pesoAttuale, settimana, lunediDi, slotOra, macro, somma, prodottoDaOFF, di, PASTI, CATEGORIE } from '../utils/palestra.js?v=77';
 import { Scanner } from '../utils/scanner.js?v=73';
 import { formaClassica, bindFormaWorkspace } from './formaWorkspace.js?v=65';
 import { vistaPiano, vistaMisure, vistaReport, bindPiano } from './palestraPiano.js?v=75';
-import { vistaAllena, vistaSchede, vistaSessione, bindAllena, bottoneInizia, inizia } from './palestraAllena.js?v=88';
+import { vistaAllena, vistaSchede, vistaSessione, bindAllena, bottoneInizia, inizia } from './palestraAllena.js?v=89';
 import { shiftPresets } from '../utils/workShifts.js?v=65';
 import { today, shiftDate } from '../utils/dates.js?v=65';
 import { scaricaCsv, numeroCsv } from '../utils/esporta.js?v=70';
@@ -57,9 +57,7 @@ function testa(a, d) {
   ${a ? `<div class="mese-nav piccolo"><button class="icona-tonda" data-pal-giorno="-1" aria-label="Giorno precedente">‹</button><button class="pal-oggi" data-pal-oggi title="Torna a oggi">${d === oggi() ? 'Oggi' : esc(giornoBreve(d))}</button><button class="icona-tonda" data-pal-giorno="1" aria-label="Giorno successivo">›</button></div>
   <div class="azioni"><button class="btn" data-pal-scan>${ICONA_SCAN}<span>Scansiona</span></button><button class="btn primary pal-acc" data-pal-aggiungi>+ Alimento</button></div>` : ''}</div>`;
 }
-// "Scheda A·B·C" è una pagina a parte (dist/scheda-abc/, generata dal piano fitness):
-// la scheda da tenere aperta in palestra, con le serie da spuntare e il timer del recupero.
-const schede = attiva => `<nav class="schede-sezione pal-schede" aria-label="Schede di Palestra e alimentazione">${SCHEDE.map(([k, n]) => `<a class="chip ${k === attiva ? 'on' : ''}" href="#/sport${k === 'oggi' ? '' : '/' + k}" ${k === attiva ? 'aria-current="page"' : ''}>${n}</a>`).join('')}<a class="chip" href="scheda-abc/index.html">Scheda A·B·C</a></nav>`;
+const schede = attiva => `<nav class="schede-sezione pal-schede" aria-label="Schede di Palestra e alimentazione">${SCHEDE.map(([k, n]) => `<a class="chip ${k === attiva ? 'on' : ''}" href="#/sport${k === 'oggi' ? '' : '/' + k}" ${k === attiva ? 'aria-current="page"' : ''}>${n}</a>`).join('')}</nav>`;
 
 function statoHtml() {
   const s = P.statoSalvataggio, offline = !navigator.onLine;
@@ -108,7 +106,7 @@ function kpi(x) {
   return `<section class="kpi-lavoro pal-desk">
     <div class="k t-corallo"><div class="etichetta">Calorie</div><div class="num">${fmt(rg.tot.k)} <small>/ ${fmt(ob)} kcal</small></div>${barra(rg.tot.k, ob, '#fff')}<div class="sotto">${resto >= 0 ? `restano ${fmt(resto)}` : `oltre di ${fmt(-resto)}`} · ${pasti} pasti su 6 registrati</div></div>
     <div class="k t-azzurro"><div class="etichetta">Proteine</div><div class="num">${fmt(rg.tot.p)} <small>/ ${fmt(t.prot)} g</small></div>${barra(rg.tot.p, t.prot, 'var(--teal)')}<div class="sotto">${rg.tot.p >= t.prot ? 'obiettivo raggiunto' : `mancano ${fmt(t.prot - rg.tot.p)} g`}</div></div>
-    <div class="k t-navy"><div class="etichetta">Allenamento</div>${allenamento}<a class="all-abc" href="scheda-abc/index.html">Scheda A·B·C →</a></div>
+    <div class="k t-navy"><div class="etichetta">Allenamento</div>${allenamento}<a class="all-abc" href="#/sport/schede">Schede →</a></div>
     <div class="k t-lilla"><div class="etichetta">Peso</div>${peso ? `<div class="num">${fmt(peso.peso, 1)} <small>kg</small></div><div class="sotto">${peso.delta != null ? `${peso.delta > 0 ? '+' : peso.delta < 0 ? '−' : ''}${fmt(Math.abs(peso.delta), 1)} in 2 settimane · ` : ''}obiettivo ${fmt(profilo.pesoObiettivo, 1)}</div>` : '<div class="num">—</div><div class="sotto"><a href="#/sport/misure">Registra il peso</a></div>'}</div>
   </section>`;
 }
@@ -128,8 +126,8 @@ function cartaAcqua(x) {
     <div class="mini"><div class="etichetta">Passi</div><div class="num">${fmt(rg.passi)} <small>/ ${fmt(t.passi)}</small></div>${barra(rg.passi, t.passi, '#15803D')}<div class="azioni"><button data-pal-passi>Scrivi passi</button></div></div>
   </div></div></section>`;
 }
-// Accanto al link del riquadro, la pagina Scheda A·B·C: sull'iPhone la barra delle schede la nasconde in fondo.
-const linkAbc = altro => `<span class="link-gruppo"><a class="link" href="scheda-abc/index.html">Scheda A·B·C</a> · ${altro}</span>`;
+// Accanto al link del riquadro, le Schede: sull'iPhone la barra delle schede la nasconde in fondo.
+const linkAbc = altro => `<span class="link-gruppo"><a class="link" href="#/sport/schede">Schede</a> · ${altro}</span>`;
 function cartaAllenamento(a, d, x) {
   const { all, fatte } = x;
   if (!all && !fatte.length) return `<section class="card"><div class="card-testa"><h2>Allenamento</h2>${linkAbc('<a class="link" href="#/sport/piano">Piano →</a>')}</div><p class="vuoto-giornata">Riposo: nessuna seduta nel piano per questo giorno.</p></section>`;
@@ -162,7 +160,7 @@ function blocchiTelefono(a, d, x) {
       <div class="tile t-azzurro"><div class="etq">Acqua</div><div class="grosso">${fmt(rg.acqua / 1000, 2)} <small>/ ${fmt(t.acqua / 1000, 1)} l</small></div><div class="piccoli"><button data-pal-acqua="250">+250</button><button data-pal-acqua="500">+500</button><button data-pal-acqua="-250" aria-label="Togli 250 ml">−</button></div></div>
       <div class="tile t-lilla"><div class="etq">Passi</div><div class="grosso">${fmt(rg.passi)} <small>/ ${fmt(t.passi)}</small></div><div class="piccoli"><button data-pal-passi>Scrivi</button></div></div>
     </div>
-    <div class="tile t-navy all-tel"><div><div class="etq">Allenamento ${d === oggi() ? 'di oggi' : 'del giorno'}</div>${allenamento}<a class="all-abc" href="scheda-abc/index.html">Scheda A·B·C →</a></div>${all && !fatte.length ? bottoneInizia(a, d, all.scheda.id, all.giorno.n) : ''}</div>
+    <div class="tile t-navy all-tel"><div><div class="etq">Allenamento ${d === oggi() ? 'di oggi' : 'del giorno'}</div>${allenamento}<a class="all-abc" href="#/sport/schede">Schede →</a></div>${all && !fatte.length ? bottoneInizia(a, d, all.scheda.id, all.giorno.n) : ''}</div>
   </div>`;
 }
 

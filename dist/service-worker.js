@@ -1,4 +1,4 @@
-const CACHE = "codemind-shell-v88";
+const CACHE = "codemind-shell-v89";
 const ASSETS = [
  "./",
  "./assets/fonts/OFL-ChakraPetch.txt",
@@ -107,16 +107,13 @@ const ASSETS = [
  "./js/utils/noteLinks.js",
  "./js/utils/palestra.js",
  "./js/utils/scanner.js",
- "./js/utils/schedaAbc.js",
  "./js/utils/schedePronte.js",
  "./js/utils/sport.js",
  "./js/utils/sviluppo.js",
  "./js/utils/universita.js",
  "./js/utils/university.js",
  "./js/utils/workShifts.js",
- "./manifest.json",
- "./scheda-abc/index.html",
- "./scheda-abc/inter-var.woff2"
+ "./manifest.json"
 ];
 self.addEventListener("install", (event) => {
   event.waitUntil((async () => {
